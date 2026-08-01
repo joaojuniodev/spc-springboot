@@ -32,7 +32,7 @@ public class WebConfig implements WebMvcConfigurer {
         return new OpenAPI()
             .info(new Info()
                 .title("API REST RESTful by application SPC - Sistema de Presença da Catequese")
-                .version("1.0")
+                .version("1.1.0")
                 .description("SPC application and system REST RESTful API endpoints")
                 .termsOfService("by João Junio - JJ Dev").contact(new Contact().email("joaojunio818@gmail.com"))
                 .license(
