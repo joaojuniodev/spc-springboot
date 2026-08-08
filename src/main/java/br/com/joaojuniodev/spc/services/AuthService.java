@@ -78,8 +78,6 @@ public class AuthService {
     public TokenDTO signInCatechist(CatechistCredentialsDTO credentials) {
         logger.info("Performing the Login by Catechist");
 
-        String username = null;
-
         Catechist catechist = catechistRepository.findAll()
             .stream()
             .filter(c -> isValidCatechist(credentials, c))

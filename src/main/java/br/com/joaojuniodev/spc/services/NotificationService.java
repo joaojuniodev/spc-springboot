@@ -63,7 +63,7 @@ public class NotificationService {
             });
     }
 
-    // Broadcast para todos os admins conectados
+    // Broadcast para todos os padres conectados
     public void notifyAdmins(NotificationDTO dto) {
         logger.info("Broadcasting notification to admins");
 
@@ -75,6 +75,23 @@ public class NotificationService {
 
                 messagingTemplate.convertAndSendToUser(
                     coordinator.getUsername(),
+                    "/queue/notifications",
+                    wsDto
+                );
+            });
+    }
+
+    public void notifyPriests(NotificationDTO dto) {
+        logger.info("Broadcasting notification to Priests");
+
+        userRepository
+            .findAllByRoleName("ROLE_PRIEST")
+            .forEach(priest -> {
+                Notification saved = persist(priest.getUsername(), dto);
+                NotificationDTO wsDto = toDTO(saved);
+
+                messagingTemplate.convertAndSendToUser(
+                    priest.getUsername(),
                     "/queue/notifications",
                     wsDto
                 );
@@ -106,6 +123,7 @@ public class NotificationService {
         );
         notifyCoordinators(alertDTO);
         notifyAdmins(alertDTO);
+        notifyPriests(alertDTO);
     }
 
     public void notifyPresenceRetroactiveRegistered(
@@ -130,6 +148,7 @@ public class NotificationService {
         );
         notifyCoordinators(alertDTO);
         notifyAdmins(alertDTO);
+        notifyPriests(alertDTO);
     }
 
     // ── Métodos de leitura (usados pelo controller REST)
