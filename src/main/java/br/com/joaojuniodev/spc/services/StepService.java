@@ -23,9 +23,6 @@ public class StepService {
     private StepRepository repository;
 
     @Autowired
-    private CatechistRepository catechistRepository;
-
-    @Autowired
     private ObjectMapperManually mapper;
 
     public List<StepResponseDTO> filter(NameOfTheCommunityOrParishEnum communityOrParish, Long catechistId) {

@@ -18,6 +18,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/api/catechumens/v1")
 public class CatechumenController {
@@ -26,8 +28,13 @@ public class CatechumenController {
     private CatechumenService service;
 
     @GetMapping
+    public ResponseEntity<List<CatechumenResponseDTO>> getAll() {
+        return ResponseEntity.ok().body(service.getAll());
+    }
+
+    @GetMapping("/filter")
     // apenas admin e coordenador podem listar TODOS os catequizandos
-    public ResponseEntity<PagedModel<EntityModel<CatechumenResponseDTO>>> getAll(
+    public ResponseEntity<PagedModel<EntityModel<CatechumenResponseDTO>>> filter(
         @RequestParam(required = false, value = "page", defaultValue = "0") Integer page,
         @RequestParam(required = false, value = "size", defaultValue = "20") Integer size,
         @RequestParam(required = false, value = "direction", defaultValue = "asc") String direction,

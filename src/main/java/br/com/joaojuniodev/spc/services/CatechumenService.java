@@ -54,6 +54,16 @@ public class CatechumenService {
     @Autowired
     private PagedResourcesAssembler<CatechumenResponseDTO> assembler;
 
+    public List<CatechumenResponseDTO> getAll() {
+
+        logger.info("Getting All Catechumens");
+
+        return repository.findAll()
+            .stream()
+            .map(mapper::convertCatechumenEntityToResponseDTO)
+            .toList();
+    }
+
     public PagedModel<EntityModel<CatechumenResponseDTO>> filter(ParamsAPI paramsAPI, Pageable pageable) {
 
         logger.info("Filtering Catechumens by Pageable");
@@ -143,7 +153,7 @@ public class CatechumenService {
 
         Link filterAllLink = WebMvcLinkBuilder.linkTo(
             WebMvcLinkBuilder.methodOn(CatechumenController.class)
-                .getAll(
+                .filter(
                     pageable.getPageNumber(),
                     pageable.getPageSize(),
                     String.valueOf(pageable.getSort()),
