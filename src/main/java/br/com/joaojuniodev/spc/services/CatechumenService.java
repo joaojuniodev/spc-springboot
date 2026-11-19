@@ -7,11 +7,10 @@ import br.com.joaojuniodev.spc.data.dtos.response.catechumen.CatechumenDashboard
 import br.com.joaojuniodev.spc.data.dtos.response.catechumen.CatechumenResponseDTO;
 import br.com.joaojuniodev.spc.mapper.ObjectMapperManually;
 import br.com.joaojuniodev.spc.models.Catechumen;
+import br.com.joaojuniodev.spc.models.LiturgicalCalendar;
+import br.com.joaojuniodev.spc.models.Mass;
 import br.com.joaojuniodev.spc.models.Presence;
-import br.com.joaojuniodev.spc.repositories.CatechumenRepository;
-import br.com.joaojuniodev.spc.repositories.LiturgicalCalendarRepository;
-import br.com.joaojuniodev.spc.repositories.PresenceRepository;
-import br.com.joaojuniodev.spc.repositories.StepRepository;
+import br.com.joaojuniodev.spc.repositories.*;
 import br.com.joaojuniodev.spc.repositories.specs.CatechumenSpecification;
 import br.com.joaojuniodev.spc.repositories.specs.PresenceSpecification;
 import org.slf4j.Logger;
@@ -49,6 +48,9 @@ public class CatechumenService {
     private MassService massService;
 
     @Autowired
+    private MassRepository massRepository;
+
+    @Autowired
     private ObjectMapperManually mapper;
 
     @Autowired
@@ -68,22 +70,28 @@ public class CatechumenService {
 
         logger.info("Filtering Catechumens by Pageable");
 
+        List<LiturgicalCalendar> totalDatesOfLiturgicalCalendar = liturgicalCalendarRepository.findAll();
+        List<Mass> masses = massRepository.findAll();
+
         CatechumenSpecification spec = new CatechumenSpecification();
         spec.addToSpecifications(paramsAPI.getFullName(), paramsAPI.getStepId(), paramsAPI.getCatechistId(), paramsAPI.getCommunityOrParish());
 
         var catechumens = this.repository.findAll(spec.apply(), pageable);
-        return buildPagedModel(paramsAPI, pageable, catechumens);
+        return buildPagedModel(paramsAPI, pageable, catechumens, totalDatesOfLiturgicalCalendar, masses);
     }
 
     public CatechumenDashboardResponseDTO retrieveDashboard() {
         logger.info("Retrieve Dashboard by Catechumens");
+
+        List<LiturgicalCalendar> totalDatesOfLiturgicalCalendar = liturgicalCalendarRepository.findAll();
+        List<Mass> masses = massRepository.findAll();
 
         var numberOfMasses = massService.getNumberOfMasses();
         var catechumens = this.repository.findAll()
             .stream()
             .map(catechumen -> {
                 var dto = this.mapper.convertCatechumenEntityToResponseDTO(catechumen);
-                processFrequency(dto);
+                processFrequency(dto, totalDatesOfLiturgicalCalendar, masses);
                 return dto;
             })
             .toList();
@@ -94,6 +102,7 @@ public class CatechumenService {
         final Integer totalMasses = numberOfMasses.getTotalMasses();
         final Integer massesOccurred = numberOfMasses.getTotalMassesToThisToday();
 
+        
         return new CatechumenDashboardResponseDTO(totalCatechumens, mediumFrequency, inAttention, totalMasses, massesOccurred);
     }
 
@@ -101,9 +110,12 @@ public class CatechumenService {
 
         logger.info("Finding By Id Catechumen");
 
+        List<LiturgicalCalendar> totalDatesOfLiturgicalCalendar = liturgicalCalendarRepository.findAll();
+        List<Mass> masses = massRepository.findAll();
+
         var entity = this.repository.findById(id)
             .orElseThrow(() -> new RuntimeException("Not found this ID: " + id));
-        return processFrequency(this.mapper.convertCatechumenEntityToResponseDTO(entity));
+        return processFrequency(this.mapper.convertCatechumenEntityToResponseDTO(entity), totalDatesOfLiturgicalCalendar, masses);
     }
 
     public CatechumenResponseDTO update(CatechumenRequestDTO catechumen) {
@@ -144,10 +156,16 @@ public class CatechumenService {
         this.repository.delete(entity);
     }
 
-    private PagedModel<EntityModel<CatechumenResponseDTO>> buildPagedModel(ParamsAPI params, Pageable pageable, Page<Catechumen> catechumens) {
+    private PagedModel<EntityModel<CatechumenResponseDTO>> buildPagedModel(
+        ParamsAPI params,
+        Pageable pageable,
+        Page<Catechumen> catechumens,
+        List<LiturgicalCalendar> totalDatesOfLiturgicalCalendar,
+        List<Mass> masses
+    ) {
         Page<CatechumenResponseDTO> dtos = catechumens.map(catechumen -> {
             var dto = this.mapper.convertCatechumenEntityToResponseDTO(catechumen);
-            processFrequency(dto);
+            processFrequency(dto, totalDatesOfLiturgicalCalendar, masses);
             return dto;
         });
 
@@ -167,14 +185,12 @@ public class CatechumenService {
         return assembler.toModel(dtos, filterAllLink);
     }
 
-    private CatechumenResponseDTO processFrequency(CatechumenResponseDTO catechumen) {
+    private CatechumenResponseDTO processFrequency(CatechumenResponseDTO catechumen, List<LiturgicalCalendar> totalDatesOfLiturgicalCalendar, List<Mass> masses) {
 
         logger.info("Process Frequency");
 
-        var totalDatesOfLiturgicalCalendar = liturgicalCalendarRepository.findAll();
-
-        int totalMasses = massService.getTotalMasses(totalDatesOfLiturgicalCalendar);
-        int totalMassesToThisToday = massService.getMassesToThisToday(totalDatesOfLiturgicalCalendar);
+        int totalMasses = massService.getTotalMasses(totalDatesOfLiturgicalCalendar, masses);
+        int totalMassesToThisToday = massService.getMassesToThisToday(totalDatesOfLiturgicalCalendar, masses);
         List<Presence> presencesOfCatechumen = getPresencesOfCatechumen(catechumen);
 
         var presencesAtMasses = presencesOfCatechumen.toArray().length;

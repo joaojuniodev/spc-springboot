@@ -74,7 +74,7 @@ public class MassService {
             dates = repository.findAllMassesDates();
         }
 
-        return  dates.stream()
+        return dates.stream()
             .sorted(Comparator.comparing(LocalDateTime::toLocalTime))
             .toList();
     }
@@ -83,41 +83,47 @@ public class MassService {
         logger.info("Finding for number of Masses");
 
         var totalDatesOfLiturgicalCalendar = liturgicalCalendarRepository.findAll();
+        List<Mass> masses = repository.findAll();
 
-        var totalMasses = getTotalMasses(totalDatesOfLiturgicalCalendar);
-        var totalMassesToThisToday = getMassesToThisToday(totalDatesOfLiturgicalCalendar);
+        var totalMasses = getTotalMasses(totalDatesOfLiturgicalCalendar, masses);
+        var totalMassesToThisToday = getMassesToThisToday(totalDatesOfLiturgicalCalendar, masses);
         return new NumberOfMassesDTO(totalMasses, totalMassesToThisToday);
     }
 
-    public Integer getTotalMasses(List<LiturgicalCalendar> totalDatesOfLiturgicalCalendar) {
-        List<Mass> masses = repository.findAll();
+    public Integer getTotalMasses(List<LiturgicalCalendar> totalDatesOfLiturgicalCalendar, List<Mass> masses) {
         return returnedMassLength(masses, totalDatesOfLiturgicalCalendar);
     }
 
-    public Integer getMassesToThisToday(List<LiturgicalCalendar> totalDatesOfLiturgicalCalendar) {
+    public Integer getMassesToThisToday(List<LiturgicalCalendar> totalDatesOfLiturgicalCalendar, List<Mass> masses) {
         var today = LocalDateTime.now();
 
-        MassSpecification specMass = new MassSpecification();
-        specMass.addToSpecifications(null, null, today, null);
-
-        List<Mass> masses = repository.findAll(specMass.apply());
-        return returnedMassLength(masses, totalDatesOfLiturgicalCalendar);
+        List<Mass> occurredMasses = masses.stream()
+            .filter(mass -> hasOccurredUntil(mass, today))
+            .toList();
+        return returnedMassLength(occurredMasses, totalDatesOfLiturgicalCalendar);
     }
 
     private int returnedMassLength(List<Mass> masses, List<LiturgicalCalendar> totalDatesOfLiturgicalCalendar) {
         var counterMass = new ArrayList<Long>();
 
-        for (Mass mass : masses) {
-            for (LiturgicalCalendar liturgicalCalendar : totalDatesOfLiturgicalCalendar) {
+        masses.stream().forEach(mass -> {
+            totalDatesOfLiturgicalCalendar.stream().forEach(liturgicalCalendar -> {
                 if (Objects.equals(liturgicalCalendar.getId(), mass.getMassOfLiturgicalCalendar().getId())) {
                     if (!counterMass.contains(liturgicalCalendar.getId())) {
                         counterMass.add(liturgicalCalendar.getId());
                     }
                 }
-            }
-        }
+            });
+        });
 
         return counterMass.toArray().length;
+    }
+
+    private boolean hasOccurredUntil(Mass mass, LocalDateTime occurredUntil) {
+        LocalDateTime startDate = LocalDateTime.of(2026, 1, 1, 0, 0);
+
+        return !mass.getDateTime().isBefore(startDate)
+            && !mass.getDateTime().isAfter(occurredUntil);
     }
 
     public MassResponseDTO create(MassRequestDTO mass) {
