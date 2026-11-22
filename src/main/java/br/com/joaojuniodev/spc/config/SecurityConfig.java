@@ -73,6 +73,7 @@ public class SecurityConfig {
                     "/auth/register",
                     "/swagger-ui/**",
                     "/v3/api-docs/**",
+                    "/api/health",
                     "/ws/**"
                 ).permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/catechists/v1").permitAll()
