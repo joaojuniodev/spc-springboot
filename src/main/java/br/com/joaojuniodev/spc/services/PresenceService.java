@@ -125,12 +125,13 @@ public class PresenceService {
     private void register(PresenceRequestDTO presence) {
         Presence entity = this.mapper.convertPresenceRequestToEntity(presence);
 
-        verifyAttendanceExists(entity);
-        ensureJustification(presence.getStatus(), presence.getJustification());
+        boolean isPresent = verifyAttendanceExists(entity);
 
-        this.repository.save(entity);
-
-        markMassAsRegisteredAttendance(presence);
+        if (!isPresent) {
+            ensureJustification(presence.getStatus(), presence.getJustification());
+            this.repository.save(entity);
+            markMassAsRegisteredAttendance(presence);
+        }
     }
 
     public List<PresenceUserSummaryDTO> getSummaryByMass(Long massId) {
@@ -178,10 +179,11 @@ public class PresenceService {
             .getPrincipal();
     }
 
-    private void verifyAttendanceExists(Presence entity) {
-        if (this.repository.existsByMassIdAndCatechumenId(entity.getMass().getId(), entity.getCatechumen().getId())) {
-            throw new ConflictInTheDatabaseException("Catechumen Id: " + entity.getCatechumen().getId() + ", has already been saved!");
-        }
+    private boolean verifyAttendanceExists(Presence entity) {
+        return this.repository.existsByMassIdAndCatechumenId(
+            entity.getMass().getId(),
+            entity.getCatechumen().getId()
+        );
     }
 
     private void markMassAsRegisteredAttendance(PresenceRequestDTO presence) {
