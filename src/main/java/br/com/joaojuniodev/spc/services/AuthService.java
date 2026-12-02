@@ -46,7 +46,7 @@ public class AuthService {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
-    public TokenDTO signIn(AccountCredentialsDTO credentials) {
+    public Token signIn(AccountCredentialsDTO credentials) {
         logger.info("Performing the login");
 
         authenticationManager.authenticate(
@@ -75,7 +75,7 @@ public class AuthService {
         );
     }
 
-    public TokenDTO signInCatechist(CatechistCredentialsDTO credentials) {
+    public Token signInCatechist(CatechistCredentialsDTO credentials) {
         logger.info("Performing the Login by Catechist");
 
         Catechist catechist = catechistRepository.findAll()
@@ -106,9 +106,9 @@ public class AuthService {
         return catechist.getId().equals(credentials.getCatechistId()) && catechist.getNameCommunityOrParish().equals(credentials.getCommunityOrParish());
     }
 
-    public ResponseEntity<TokenDTO> refreshToken(String username, String fulLName, String refreshToken) {
+    public ResponseEntity<Token> refreshToken(String username, String fulLName, String refreshToken) {
         var user = repository.findByUserName(username);
-        TokenDTO token;
+        Token token;
         if (user != null) {
             token = tokenProvider.refreshToken(refreshToken, fulLName);
         } else {

@@ -1,6 +1,6 @@
 package br.com.joaojuniodev.spc.infrastructure.security;
 
-import br.com.joaojuniodev.spc.data.dtos.security.TokenDTO;
+import br.com.joaojuniodev.spc.data.dtos.security.Token;
 import br.com.joaojuniodev.spc.exceptions.InvalidJwtAuthenticationException;
 import br.com.joaojuniodev.spc.models.enums.NameOfTheCommunityOrParishEnum;
 import com.auth0.jwt.JWT;
@@ -8,6 +8,7 @@ import com.auth0.jwt.JWTVerifier;
 import com.auth0.jwt.algorithms.Algorithm;
 import com.auth0.jwt.interfaces.DecodedJWT;
 import jakarta.annotation.PostConstruct;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +19,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+import org.springframework.web.util.WebUtils;
 
 import java.util.Base64;
 import java.util.Date;
@@ -29,8 +31,11 @@ public class JwtTokenProvider {
     @Value("${security.jwt.token.secret-key:57cr37}")
     private String secretKey = "57cr37";
 
-    @Value("${security.jwt.token.expire-length:3600000}")
-    private long validationInMilliseconds = 3600000;
+    @Value("${security.jwt.token.expire-length:900000}")
+    private long validationInMilliseconds = 900000;
+
+    @Value("${security.jwt.token.refresh-expire-length:604800000}")
+    private long refreshValidationInMilliseconds = 604800000;
 
     @Autowired
     private UserDetailsService userDetailsService;
@@ -43,23 +48,23 @@ public class JwtTokenProvider {
         algorithm = Algorithm.HMAC256(secretKey.getBytes());
     }
 
-    public TokenDTO createAccessToken(String username, String fullName, List<String> roles) {
+    public Token createAccessToken(String username, String fullName, List<String> roles) {
         Date now = new Date();
         Date validity = new Date(now.getTime() + validationInMilliseconds);
         String accessToken = getAccessToken(username, now, validity, roles);
         String refreshToken = getRefreshToken(username, now, roles);
-        return new TokenDTO(username, fullName, null, roles, true, now, validity, accessToken, refreshToken);
+        return new Token(username, fullName, null, roles, true, now, validity, accessToken, refreshToken);
     }
 
-    public TokenDTO createCatechistAccessToken(String username, String fullName, NameOfTheCommunityOrParishEnum communityOrParish, List<String> roles) {
+    public Token createCatechistAccessToken(String username, String fullName, NameOfTheCommunityOrParishEnum communityOrParish, List<String> roles) {
         Date now = new Date();
         Date validity = new Date(now.getTime() + validationInMilliseconds);
         String accessToken = getAccessToken(username, now, validity, roles);
         String refreshToken = getRefreshToken(username, now, roles);
-        return new TokenDTO(username, fullName, communityOrParish, roles, true, now, validity, accessToken, refreshToken);
+        return new Token(username, fullName, communityOrParish, roles, true, now, validity, accessToken, refreshToken);
     }
 
-    public TokenDTO refreshToken(String refreshToken, String fullName) {
+    public Token refreshToken(String refreshToken, String fullName) {
         var token = "";
         if (containsBearerToken(refreshToken)) {
             token = refreshToken.substring("Bearer ".length());
@@ -85,7 +90,7 @@ public class JwtTokenProvider {
     }
 
     private String getRefreshToken(String username, Date now, List<String> roles) {
-        Date refreshTokenValidity = new Date(now.getTime() + (validationInMilliseconds * 3));
+        Date refreshTokenValidity = new Date(now.getTime() + refreshValidationInMilliseconds);
         return JWT.create()
             .withIssuedAt(now)
             .withExpiresAt(refreshTokenValidity)
@@ -104,7 +109,10 @@ public class JwtTokenProvider {
         String bearerToken = request.getHeader("Authorization");
 
         if (containsBearerToken(bearerToken)) return bearerToken.substring("Bearer ".length());
-        return null;
+
+        Cookie accessCookie = WebUtils.getCookie(request, "spc_access");
+
+        return accessCookie != null ? accessCookie.getValue() : null;
     }
 
     public Boolean validateToken(String token) {

@@ -6,7 +6,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Objects;
 
-public class TokenDTO {
+public class Token {
 
     private String username;
     private String fullName;
@@ -14,20 +14,20 @@ public class TokenDTO {
     private List<String> roles;
     private Boolean authenticated;
     private Date created;
-    private Date expiration;
+    private Date validity;
     private String accessToken;
     private String refreshToken;
 
-    public TokenDTO() {}
+    public Token() {}
 
-    public TokenDTO(String username, String fullName, NameOfTheCommunityOrParishEnum communityOrParish, List<String> roles, Boolean authenticated, Date created, Date expiration, String accessToken, String refreshToken) {
+    public Token(String username, String fullName, NameOfTheCommunityOrParishEnum communityOrParish, List<String> roles, Boolean authenticated, Date created, Date validity, String accessToken, String refreshToken) {
         this.username = username;
         this.fullName = fullName;
         this.communityOrParish = communityOrParish;
         this.roles = roles;
         this.authenticated = authenticated;
         this.created = created;
-        this.expiration = expiration;
+        this.validity = validity;
         this.accessToken = accessToken;
         this.refreshToken = refreshToken;
     }
@@ -80,12 +80,12 @@ public class TokenDTO {
         this.created = created;
     }
 
-    public Date getExpiration() {
-        return expiration;
+    public Date getValidity() {
+        return validity;
     }
 
-    public void setExpiration(Date expiration) {
-        this.expiration = expiration;
+    public void setValidity(Date validity) {
+        this.validity = validity;
     }
 
     public String getAccessToken() {
@@ -108,16 +108,19 @@ public class TokenDTO {
     public boolean equals(Object o) {
         if (o == null || getClass() != o.getClass()) return false;
 
-        TokenDTO tokenDTO = (TokenDTO) o;
-        return Objects.equals(getUsername(), tokenDTO.getUsername()) && Objects.equals(getAuthenticated(), tokenDTO.getAuthenticated()) && Objects.equals(getCreated(), tokenDTO.getCreated()) && Objects.equals(getExpiration(), tokenDTO.getExpiration()) && Objects.equals(getAccessToken(), tokenDTO.getAccessToken()) && Objects.equals(getRefreshToken(), tokenDTO.getRefreshToken());
+        Token token = (Token) o;
+        return Objects.equals(getUsername(), token.getUsername()) && Objects.equals(getFullName(), token.getFullName()) && getCommunityOrParish() == token.getCommunityOrParish() && Objects.equals(getRoles(), token.getRoles()) && Objects.equals(getAuthenticated(), token.getAuthenticated()) && Objects.equals(getCreated(), token.getCreated()) && Objects.equals(getValidity(), token.getValidity()) && Objects.equals(getAccessToken(), token.getAccessToken()) && Objects.equals(getRefreshToken(), token.getRefreshToken());
     }
 
     @Override
     public int hashCode() {
         int result = Objects.hashCode(getUsername());
+        result = 31 * result + Objects.hashCode(getFullName());
+        result = 31 * result + Objects.hashCode(getCommunityOrParish());
+        result = 31 * result + Objects.hashCode(getRoles());
         result = 31 * result + Objects.hashCode(getAuthenticated());
         result = 31 * result + Objects.hashCode(getCreated());
-        result = 31 * result + Objects.hashCode(getExpiration());
+        result = 31 * result + Objects.hashCode(getValidity());
         result = 31 * result + Objects.hashCode(getAccessToken());
         result = 31 * result + Objects.hashCode(getRefreshToken());
         return result;
