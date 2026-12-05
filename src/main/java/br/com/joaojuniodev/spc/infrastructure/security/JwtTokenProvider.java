@@ -3,6 +3,7 @@ package br.com.joaojuniodev.spc.infrastructure.security;
 import br.com.joaojuniodev.spc.data.dtos.security.Token;
 import br.com.joaojuniodev.spc.exceptions.InvalidJwtAuthenticationException;
 import br.com.joaojuniodev.spc.models.enums.NameOfTheCommunityOrParishEnum;
+import br.com.joaojuniodev.spc.repositories.UserRepository;
 import com.auth0.jwt.JWT;
 import com.auth0.jwt.JWTVerifier;
 import com.auth0.jwt.algorithms.Algorithm;
@@ -40,6 +41,9 @@ public class JwtTokenProvider {
     @Autowired
     private UserDetailsService userDetailsService;
 
+    @Autowired
+    private UserRepository userRepository;
+
     private Algorithm algorithm = null;
 
     @PostConstruct
@@ -48,7 +52,10 @@ public class JwtTokenProvider {
         algorithm = Algorithm.HMAC256(secretKey.getBytes());
     }
 
-    public Token createAccessToken(String username, String fullName, List<String> roles) {
+    public Token createAccessToken(String username, List<String> roles) {
+
+        var fullName = userRepository.findFullNameByUser(username);
+
         Date now = new Date();
         Date validity = new Date(now.getTime() + validationInMilliseconds);
         String accessToken = getAccessToken(username, now, validity, roles);
@@ -64,18 +71,15 @@ public class JwtTokenProvider {
         return new Token(username, fullName, communityOrParish, roles, true, now, validity, accessToken, refreshToken);
     }
 
-    public Token refreshToken(String refreshToken, String fullName) {
-        var token = "";
-        if (containsBearerToken(refreshToken)) {
-            token = refreshToken.substring("Bearer ".length());
-        }
-
-        JWTVerifier verifier = JWT.require(algorithm).build();
+    public Token refreshToken(String token) {
+        JWTVerifier verifier = JWT.require(algorithm)
+            .withClaim("token_use", "refresh")
+            .build();
         DecodedJWT decodedJWT = verifier.verify(token);
 
         String username = decodedJWT.getSubject();
         List<String> roles = decodedJWT.getClaim("roles").asList(String.class);
-        return createAccessToken(username, fullName, roles);
+        return createAccessToken(username, roles);
     }
 
     private String getAccessToken(String username, Date now, Date validity, List<String> roles) {
@@ -86,6 +90,7 @@ public class JwtTokenProvider {
             .withExpiresAt(validity)
             .withSubject(username)
             .withClaim("roles", roles)
+            .withClaim("token_use", "access")
             .sign(algorithm);
     }
 
@@ -96,6 +101,7 @@ public class JwtTokenProvider {
             .withExpiresAt(refreshTokenValidity)
             .withSubject(username)
             .withClaim("roles", roles)
+            .withClaim("token_use", "refresh")
             .sign(algorithm);
     }
 
@@ -106,10 +112,6 @@ public class JwtTokenProvider {
     }
 
     public String resolveToken(HttpServletRequest request) {
-        String bearerToken = request.getHeader("Authorization");
-
-        if (containsBearerToken(bearerToken)) return bearerToken.substring("Bearer ".length());
-
         Cookie accessCookie = WebUtils.getCookie(request, "spc_access");
 
         return accessCookie != null ? accessCookie.getValue() : null;
@@ -126,12 +128,9 @@ public class JwtTokenProvider {
     }
 
     private DecodedJWT decodedToken(String token) {
-        Algorithm alg = Algorithm.HMAC256(secretKey.getBytes());
-        JWTVerifier verifier = JWT.require(alg).build();
-        return verifier.verify(token);
-    }
-
-    private Boolean containsBearerToken(String token) {
-        return StringUtils.isNotBlank(token) && token.startsWith("Bearer ");
+        return JWT.require(algorithm)
+            .withClaim("token_use", "access")
+            .build()
+            .verify(token);
     }
 }

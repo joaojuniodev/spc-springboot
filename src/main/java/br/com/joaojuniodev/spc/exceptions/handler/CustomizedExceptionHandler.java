@@ -5,11 +5,16 @@ import br.com.joaojuniodev.spc.exceptions.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.authentication.AccountStatusException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 
+import java.nio.file.AccessDeniedException;
 import java.util.Date;
 
 @RestController
@@ -24,6 +29,49 @@ public class CustomizedExceptionHandler {
             new Date()
         );
         return new ResponseEntity<>(response, HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+
+    @ExceptionHandler({
+        BadCredentialsException.class,
+        UsernameNotFoundException.class,
+        AccountStatusException.class
+    })
+    public final ResponseEntity<ExceptionResponse> handleAuthenticationFailure(Exception ex, WebRequest request) {
+        ExceptionResponse response = new ExceptionResponse(
+            "Não foi possível autenticar com os dados informados",
+            request.getDescription(true),
+            new Date()
+        );
+        return ResponseEntity
+            .status(HttpStatus.UNAUTHORIZED)
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(response);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public final ResponseEntity<ExceptionResponse> handleAccessDenied(Exception ex, WebRequest request) {
+        ExceptionResponse response = new ExceptionResponse(
+            ex.getMessage(),
+            request.getDescription(true),
+            new Date()
+        );
+        return ResponseEntity
+            .status(HttpStatus.FORBIDDEN)
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(response);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public final ResponseEntity<ExceptionResponse> handleHttpMessageNotReadable(Exception ex, WebRequest request) {
+        ExceptionResponse response = new ExceptionResponse(
+            ex.getMessage(),
+            request.getDescription(true),
+            new Date()
+        );
+        return ResponseEntity
+            .status(HttpStatus.BAD_REQUEST)
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(response);
     }
 
     @ExceptionHandler(NotFoundException.class)
@@ -73,7 +121,7 @@ public class CustomizedExceptionHandler {
             new Date()
         );
         return ResponseEntity
-            .status(HttpStatus.FORBIDDEN)
+            .status(HttpStatus.UNAUTHORIZED)
             .contentType(MediaType.APPLICATION_JSON)
             .body(response);
     }

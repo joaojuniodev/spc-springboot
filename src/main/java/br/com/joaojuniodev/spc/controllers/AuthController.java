@@ -2,8 +2,10 @@ package br.com.joaojuniodev.spc.controllers;
 
 import br.com.joaojuniodev.spc.data.dtos.security.*;
 import br.com.joaojuniodev.spc.data.dtos.response.user.UserResponseDTO;
+import br.com.joaojuniodev.spc.exceptions.InvalidJwtAuthenticationException;
 import br.com.joaojuniodev.spc.services.AuthService;
 import io.micrometer.common.util.StringUtils;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.apache.coyote.Response;
@@ -13,10 +15,12 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.*;
 
+import java.security.Principal;
 import java.time.Duration;
 
 @RestController
@@ -29,6 +33,11 @@ public class AuthController {
     @Autowired
     private CookieCsrfTokenRepository csrfTokenRepository;
 
+    @GetMapping("/me")
+    public ResponseEntity<AuthenticatedUser> me(Authentication authentication) {
+        return ResponseEntity.ok(service.me(authentication.getName()));
+    }
+
     @GetMapping("/csrf")
     public CsrfToken csrf(CsrfToken token) {
         return token;
@@ -36,9 +45,12 @@ public class AuthController {
 
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(
+        @CookieValue(name = "spc_refresh", required = false) String refreshToken,
         HttpServletRequest request,
         HttpServletResponse response
     ) {
+        parametersIsInvalid(refreshToken);
+
         csrfTokenRepository.saveToken(null, request, response);
 
         return ResponseEntity.noContent()
@@ -59,7 +71,7 @@ public class AuthController {
         HttpServletRequest request,
         HttpServletResponse response
     ) {
-        if (credentialsIsInvalid(credentials)) return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Invalid client request");
+        if (credentialsIsInvalid(credentials)) return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Invalid client request");
         var token = service.signIn(credentials);
 
         if (token == null) return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Invalid client request");
@@ -84,7 +96,7 @@ public class AuthController {
         HttpServletRequest request,
         HttpServletResponse response
     ) {
-        if (credentialsCatechistIsInvalid(credentials)) return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Invalid client request");
+        if (credentialsCatechistIsInvalid(credentials)) return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Invalid client request");
         var token = service.signInCatechist(credentials);
 
         if (token == null) return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Invalid client request");
@@ -103,18 +115,28 @@ public class AuthController {
             .body(buildResponse(token));
     }
 
-    @PutMapping("/refresh/{username}")
+    @PostMapping("/refresh")
     public ResponseEntity<?> refreshToken(
-        @PathVariable("username") String username,
-        @RequestHeader("Authorization") String refreshToken
+        @CookieValue(name = "spc_refresh", required = false) String refreshToken,
+        HttpServletRequest request,
+        HttpServletResponse response
     ) {
-        /*
-        if (parametersAreInvalid(username, refreshToken)) return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Invalid client request");
-        var token = service.refreshToken(username, refreshToken);
-        if (token == null) return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Invalid client request");
-        return ResponseEntity.ok().body(token);
-        */
-        return null;
+        parametersIsInvalid(refreshToken);
+
+        var token = service.refreshToken(refreshToken);
+
+        rotateCsrfToken(request, response);
+
+        return ResponseEntity.ok()
+            .header(
+                HttpHeaders.SET_COOKIE,
+                createAccessCookie(token).toString()
+            )
+            .header(
+                HttpHeaders.SET_COOKIE,
+                createRefreshCookie(token).toString()
+            )
+            .body(buildResponse(token));
     }
 
     @PostMapping("/register")
@@ -167,10 +189,6 @@ public class AuthController {
         csrfTokenRepository.saveToken(newToken, request, response);
     }
 
-    boolean parametersAreInvalid(String username, String refreshToken) {
-        return StringUtils.isBlank(username) || StringUtils.isBlank(refreshToken);
-    }
-
     static boolean credentialsIsInvalid(AccountCredentialsDTO credentials) {
         return credentials == null ||
             StringUtils.isBlank(credentials.getUsername()) ||
@@ -179,5 +197,11 @@ public class AuthController {
 
     static boolean credentialsCatechistIsInvalid(CatechistCredentialsDTO credentials) {
         return credentials == null || credentials.getCatechistId() == null || credentials.getCommunityOrParish() == null;
+    }
+
+    private static void parametersIsInvalid(String refreshToken) {
+        if (refreshToken == null || refreshToken.isBlank()) {
+            throw new InvalidJwtAuthenticationException("Refresh token ausente");
+        }
     }
 }

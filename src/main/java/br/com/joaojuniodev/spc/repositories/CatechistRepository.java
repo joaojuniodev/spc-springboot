@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface CatechistRepository extends JpaRepository<Catechist, Long>, JpaSpecificationExecutor<Catechist> {
@@ -18,4 +19,6 @@ public interface CatechistRepository extends JpaRepository<Catechist, Long>, Jpa
 
     @Query("SELECT c FROM Catechist c WHERE c.step.id = :stepId")
     List<Catechist> findByStepId(@Param("stepId") Long stepId);
+
+    Optional<Catechist> findByUser_Id(Long userId);
 }

@@ -17,10 +17,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.security.Principal;
 import java.util.List;
 
 @Service
@@ -46,6 +49,33 @@ public class AuthService {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Transactional(readOnly = true)
+    public AuthenticatedUser me(String username) {
+        var user = repository.findByUserName(username);
+
+        if (user == null) {
+            throw new UsernameNotFoundException("Usuário não encontrado");
+        }
+
+        var communityOrParish = catechistRepository
+            .findByUser_Id(user.getId())
+            .map(Catechist::getNameCommunityOrParish)
+            .orElse(null);
+
+        var roles = user.getRoles()
+            .stream()
+            .map(Role::getAuthority)
+            .toList();
+
+        return new AuthenticatedUser(
+            user.getUsername(),
+            user.getFullName(),
+            communityOrParish,
+            roles,
+            true
+        );
+    }
+
     public Token signIn(AccountCredentialsDTO credentials) {
         logger.info("Performing the login");
 
@@ -66,11 +96,8 @@ public class AuthService {
             .map(Role::getAuthority)
             .toList();
 
-        String fullName = repository.findFullNameByUser(credentials.getUsername());
-
         return tokenProvider.createAccessToken(
             credentials.getUsername(),
-            fullName,
             roles
         );
     }
@@ -106,16 +133,8 @@ public class AuthService {
         return catechist.getId().equals(credentials.getCatechistId()) && catechist.getNameCommunityOrParish().equals(credentials.getCommunityOrParish());
     }
 
-    public ResponseEntity<Token> refreshToken(String username, String fulLName, String refreshToken) {
-        var user = repository.findByUserName(username);
-        Token token;
-        if (user != null) {
-            token = tokenProvider.refreshToken(refreshToken, fulLName);
-        } else {
-            throw new ObjectIsNullException();
-        }
-
-        return ResponseEntity.ok(token);
+    public Token refreshToken(String refreshToken) {
+        return tokenProvider.refreshToken(refreshToken);
     }
 
     public UserResponseDTO register(RegisterUserDTO dto) {
@@ -158,7 +177,6 @@ public class AuthService {
     }
 
     public AccountCredentialsDTO create(AccountCredentialsDTO user) {
-
         User entity = new User();
         entity.setUsername(user.getUsername());
         entity.setPassword(generatedPassword(user.getPassword()));

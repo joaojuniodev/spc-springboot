@@ -99,10 +99,20 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/masses/v1").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/masses/v1/massesDates").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                .requestMatchers("/api/**").authenticated()
+                .requestMatchers("/api/**", "/auth/me").authenticated()
                 .requestMatchers("/users").denyAll()
             )
             .cors(cors -> {})
+            .exceptionHandling(exceptions -> exceptions
+                // Define a resposta quando a requisição precisa de autenticação válida: 401
+                .authenticationEntryPoint((request, response, exception) -> {
+                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                })
+                // Trata acesso negado por falta de permissão: 403
+                .accessDeniedHandler((request, response, exception) -> {
+                    response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                })
+            )
             .build();
     }
 }
