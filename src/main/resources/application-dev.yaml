@@ -13,3 +13,7 @@ spring:
       hibernate:
     show-sql: false
     open-in-view: false
+security:
+  cookie:
+    secure: false
+    same-site: Lax

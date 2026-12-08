@@ -11,6 +11,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.apache.coyote.Response;
 import org.apache.tomcat.util.http.parser.HttpParser;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
@@ -34,6 +35,12 @@ public class AuthController {
 
     @Autowired
     private CookieCsrfTokenRepository csrfTokenRepository;
+
+    @Value("${security.cookie.secure}")
+    private boolean cookieSecure;
+
+    @Value("${security.cookie.same-site}")
+    private String cookieSameSite;
 
     @GetMapping("/me")
     public ResponseEntity<AuthenticatedUser> me(Authentication authentication) {
@@ -159,8 +166,8 @@ public class AuthController {
     private ResponseCookie createAccessCookie(Token token) {
         return ResponseCookie.from("spc_access", token.getAccessToken())
             .httpOnly(true)
-            .secure(false)
-            .sameSite("Lax")
+            .secure(cookieSecure)
+            .sameSite(cookieSameSite)
             .path("/")
             .maxAge(remainingLifetime(token.getValidity()))
             .build();
@@ -169,8 +176,8 @@ public class AuthController {
     private ResponseCookie createRefreshCookie(Token token) {
         return ResponseCookie.from("spc_refresh", token.getRefreshToken())
             .httpOnly(true)
-            .secure(false)
-            .sameSite("Lax")
+            .secure(cookieSecure)
+            .sameSite(cookieSameSite)
             .path("/auth")
             .maxAge(remainingLifetime(token.getRefreshValidity()))
             .build();
@@ -188,8 +195,8 @@ public class AuthController {
     private ResponseCookie expireCookie(String name, String path, boolean httpOnly) {
         return ResponseCookie.from(name, "")
             .httpOnly(httpOnly)
-            .secure(false)
-            .sameSite("Lax")
+            .secure(cookieSecure)
+            .sameSite(cookieSameSite)
             .path(path)
             .maxAge(Duration.ZERO)
             .build();

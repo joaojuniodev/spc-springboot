@@ -5,6 +5,7 @@ import br.com.joaojuniodev.spc.infrastructure.security.JwtTokenProvider;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -62,8 +63,17 @@ public class SecurityConfig {
     }
 
     @Bean
-    CookieCsrfTokenRepository cookieCsrfTokenRepository() {
-        return CookieCsrfTokenRepository.withHttpOnlyFalse();
+    CookieCsrfTokenRepository cookieCsrfTokenRepository(
+        @Value("${security.cookie.secure}") boolean secure,
+        @Value("${security.cookie.same-site}") String sameSite,
+        @Value("${security.cookie.csrf-domain:}") String csrfDomain
+    ) {
+        var repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        repository.setCookieCustomizer(cookie -> {
+            cookie.secure(secure).sameSite(sameSite).path("/");
+            if (!csrfDomain.isBlank()) cookie.domain(csrfDomain);
+        });
+        return repository;
     }
 
     @Bean
