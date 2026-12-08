@@ -2,18 +2,19 @@ package br.com.joaojuniodev.spc.services;
 
 import br.com.joaojuniodev.spc.data.dtos.response.user.UserResponseDTO;
 import br.com.joaojuniodev.spc.data.dtos.security.*;
+import br.com.joaojuniodev.spc.exceptions.InvalidJwtAuthenticationException;
 import br.com.joaojuniodev.spc.exceptions.NotFoundException;
 import br.com.joaojuniodev.spc.exceptions.ObjectIsNullException;
+import br.com.joaojuniodev.spc.infrastructure.security.AccountAccessValidator;
 import br.com.joaojuniodev.spc.infrastructure.security.JwtTokenProvider;
-import br.com.joaojuniodev.spc.models.Catechist;
-import br.com.joaojuniodev.spc.models.Role;
-import br.com.joaojuniodev.spc.models.User;
-import br.com.joaojuniodev.spc.repositories.CatechistRepository;
-import br.com.joaojuniodev.spc.repositories.RoleRepository;
-import br.com.joaojuniodev.spc.repositories.UserRepository;
+import br.com.joaojuniodev.spc.models.*;
+import br.com.joaojuniodev.spc.repositories.*;
+import com.auth0.jwt.interfaces.DecodedJWT;
+import org.apache.logging.log4j.util.InternalException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -23,13 +24,26 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.security.Principal;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
+import java.util.Date;
+import java.util.HexFormat;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 public class AuthService {
 
     private final Logger logger = LoggerFactory.getLogger(AuthService.class.getName());
+
+    @Value("${security.jwt.token.refresh-expire-length}")
+    private long sessionDurationInMilliseconds;
 
     @Autowired
     private AuthenticationManager authenticationManager;
@@ -45,6 +59,12 @@ public class AuthService {
 
     @Autowired
     private CatechistRepository catechistRepository;
+
+    @Autowired
+    private AuthSessionRepository sessionRepository;
+
+    @Autowired
+    private RefreshTokenRepository refreshTokenRepository;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -76,6 +96,7 @@ public class AuthService {
         );
     }
 
+    @Transactional
     public Token signIn(AccountCredentialsDTO credentials) {
         logger.info("Performing the login");
 
@@ -91,17 +112,49 @@ public class AuthService {
             throw new UsernameNotFoundException("Username " + credentials.getUsername() + " not found!");
         }
 
+        AccountAccessValidator.validate(user);
+
         var roles = user.getRoles()
             .stream()
             .map(Role::getAuthority)
             .toList();
 
-        return tokenProvider.createAccessToken(
-            credentials.getUsername(),
-            roles
+        Instant now = Instant.now();
+        Instant sessionExpiry = now.plusMillis(sessionDurationInMilliseconds);
+
+        String sessionId = UUID.randomUUID().toString();
+        String refreshJti = UUID.randomUUID().toString();
+
+        AuthSession session = new AuthSession(
+            sessionId,
+            user,
+            LocalDateTime.ofInstant(now, ZoneOffset.UTC),
+            LocalDateTime.ofInstant(sessionExpiry, ZoneOffset.UTC)
         );
+
+        sessionRepository.save(session);
+
+        Token tokens = tokenProvider.createAccessToken(
+            credentials.getUsername(),
+            sessionId,
+            refreshJti,
+            roles,
+            Date.from(sessionExpiry)
+        );
+
+        RefreshToken refreshRecord = new RefreshToken(
+            refreshJti,
+            session,
+            hashTokens(tokens.getRefreshToken()),
+            LocalDateTime.ofInstant(now, ZoneOffset.UTC),
+            LocalDateTime.ofInstant(sessionExpiry, ZoneOffset.UTC)
+        );
+        refreshTokenRepository.save(refreshRecord);
+
+        return tokens;
     }
 
+    @Transactional
     public Token signInCatechist(CatechistCredentialsDTO credentials) {
         logger.info("Performing the Login by Catechist");
 
@@ -116,25 +169,144 @@ public class AuthService {
             throw new UsernameNotFoundException("Catechist has no linked user!");
         }
 
+        AccountAccessValidator.validate(user);
+
         var roles = user.getRoles()
             .stream()
             .map(Role::getAuthority)
             .toList();
 
-        return tokenProvider.createCatechistAccessToken(
-            user.getUsername(),
-            user.getFullName(),
-            catechist.getNameCommunityOrParish(),
-            roles
+        Instant now = Instant.now();
+        Instant sessionExpiry = now.plusMillis(sessionDurationInMilliseconds);
+
+        String sessionId = UUID.randomUUID().toString();
+        String refreshJti = UUID.randomUUID().toString();
+
+        AuthSession session = new AuthSession(
+            sessionId,
+            user,
+            LocalDateTime.ofInstant(now, ZoneOffset.UTC),
+            LocalDateTime.ofInstant(sessionExpiry, ZoneOffset.UTC)
         );
+
+        sessionRepository.save(session);
+
+        Token tokens = tokenProvider.createCatechistAccessToken(
+            user.getUsername(),
+            catechist.getNameCommunityOrParish(),
+            sessionId,
+            refreshJti,
+            roles,
+            Date.from(sessionExpiry)
+        );
+
+        RefreshToken refreshRecord = new RefreshToken(
+            refreshJti,
+            session,
+            hashTokens(tokens.getRefreshToken()),
+            LocalDateTime.ofInstant(now, ZoneOffset.UTC),
+            LocalDateTime.ofInstant(sessionExpiry, ZoneOffset.UTC)
+        );
+        refreshTokenRepository.save(refreshRecord);
+
+        return tokens;
     }
 
-    private static boolean isValidCatechist(CatechistCredentialsDTO credentials, Catechist catechist) {
-        return catechist.getId().equals(credentials.getCatechistId()) && catechist.getNameCommunityOrParish().equals(credentials.getCommunityOrParish());
+    @Transactional
+    public void logout(String refreshToken) {
+        logger.info("Performing logout");
+
+        if (refreshToken == null || refreshToken.isBlank()) return;
+
+        DecodedJWT jwt = null;
+        try {
+            jwt = tokenProvider.verifyRefreshToken(refreshToken);
+        }
+        catch (InvalidJwtAuthenticationException e) {
+            return;
+        }
+
+        String sessionId = jwt.getClaim("sid").asString();
+
+        AuthSession session = sessionRepository
+            .findByIdForUpdate(sessionId)
+            .orElse(null);
+
+        if (session == null || session.getRevokedAt() != null) {
+            return;
+        }
+
+        if (!session.getUser().getUsername().equals(jwt.getSubject())) {
+            throw new InvalidJwtAuthenticationException("Sessão inválida");
+        }
+
+        session.setRevokedAt(LocalDateTime.now(ZoneOffset.UTC));
+        session.setRevocationReason("LOGOUT");
     }
 
-    public Token refreshToken(String refreshToken) {
-        return tokenProvider.refreshToken(refreshToken);
+    @Transactional(noRollbackFor = InvalidJwtAuthenticationException.class)
+    public Token refreshToken(String token) {
+        DecodedJWT jwt = tokenProvider.verifyRefreshToken(token);
+
+        String sessionId = jwt.getClaim("sid").asString();
+        String oldJti = jwt.getId();
+        String username = jwt.getSubject();
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
+
+        AuthSession session = sessionRepository.findByIdForUpdate(sessionId)
+            .orElseThrow(() -> new InvalidJwtAuthenticationException("Sessão inválida"));
+
+        RefreshToken old = refreshTokenRepository.findByJtiForUpdate(oldJti)
+            .orElseThrow(() -> new InvalidJwtAuthenticationException("Refresh token inválido"));
+
+        if (!old.getSession().getId().equals(session.getId())
+            || !session.getUser().getUsername().equals(username)
+            || !MessageDigest.isEqual(
+                old.getTokenHash().getBytes(StandardCharsets.US_ASCII),
+                hashTokens(token).getBytes(StandardCharsets.US_ASCII)
+            )) {
+            throw new InvalidJwtAuthenticationException("Refresh token inválido");
+        }
+
+        if (session.getRevokedAt() != null || !session.getExpiresAt().isAfter(now)) {
+            throw new InvalidJwtAuthenticationException("Sessão expirou ou revogada");
+        }
+
+        if (old.getConsumedAt() != null) {
+            session.setRevokedAt(now);
+            session.setRevocationReason("REFRESH_TOKEN_REUSE");
+
+            throw new InvalidJwtAuthenticationException("Refresh token reutilizado; sessão revogada");
+        }
+
+        if (!old.getExpiresAt().isAfter(now)) {
+            throw new InvalidJwtAuthenticationException("Refresh token expirado");
+        }
+
+        AccountAccessValidator.validate(session.getUser());
+
+        String newJti = UUID.randomUUID().toString();
+
+        Token newTokens = tokenProvider.issueTokens(
+            session.getUser(),
+            sessionId,
+            newJti,
+            session.getExpiresAt()
+        );
+
+        old.setConsumedAt(now);
+        old.setReplacedByJti(newJti);
+        session.setLastUsedAt(now);
+
+        refreshTokenRepository.save(new RefreshToken(
+            newJti,
+            session,
+            hashTokens(newTokens.getRefreshToken()),
+            now,
+            session.getExpiresAt()
+        ));
+
+        return newTokens;
     }
 
     public UserResponseDTO register(RegisterUserDTO dto) {
@@ -161,7 +333,7 @@ public class AuthService {
     }
 
     private UserResponseDTO toResponse(User user) {
-        return new UserResponseDTO(user.getId(), user.getUsername(), user.getPassword(), user.getEnabled());
+        return new UserResponseDTO(user.getId(), user.getUsername(), user.getEnabled());
     }
 
     private User buildUser(String username, String password, String fullName) {
@@ -192,5 +364,23 @@ public class AuthService {
 
     private String generatedPassword(String passwordString) {
         return passwordEncoder.encode(passwordString);
+    }
+
+    private String hashTokens(String token) {
+        if (token == null || token.isBlank()) {
+            throw new IllegalArgumentException("O refresh token não pode ser vazio");
+        }
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(token.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash);
+        }
+        catch (NoSuchAlgorithmException e) {
+            throw new IllegalArgumentException("SHA-256 não está disponível", e);
+        }
+    }
+
+    private static boolean isValidCatechist(CatechistCredentialsDTO credentials, Catechist catechist) {
+        return catechist.getId().equals(credentials.getCatechistId()) && catechist.getNameCommunityOrParish().equals(credentials.getCommunityOrParish());
     }
 }

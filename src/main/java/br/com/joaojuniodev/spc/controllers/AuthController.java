@@ -22,6 +22,8 @@ import org.springframework.web.bind.annotation.*;
 
 import java.security.Principal;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.Date;
 
 @RestController
 @RequestMapping("/auth")
@@ -49,7 +51,7 @@ public class AuthController {
         HttpServletRequest request,
         HttpServletResponse response
     ) {
-        parametersIsInvalid(refreshToken);
+        service.logout(refreshToken);
 
         csrfTokenRepository.saveToken(null, request, response);
 
@@ -160,7 +162,7 @@ public class AuthController {
             .secure(false)
             .sameSite("Lax")
             .path("/")
-            .maxAge(Duration.ofMinutes(15))
+            .maxAge(remainingLifetime(token.getValidity()))
             .build();
     }
 
@@ -170,8 +172,17 @@ public class AuthController {
             .secure(false)
             .sameSite("Lax")
             .path("/auth")
-            .maxAge(Duration.ofDays(7))
+            .maxAge(remainingLifetime(token.getRefreshValidity()))
             .build();
+    }
+
+    private Duration remainingLifetime(Date expiresAt) {
+        long seconds = Duration.between(
+            Instant.now(),
+            expiresAt.toInstant()
+        ).getSeconds();
+
+        return Duration.ofSeconds(Math.max(0, seconds));
     }
 
     private ResponseCookie expireCookie(String name, String path, boolean httpOnly) {

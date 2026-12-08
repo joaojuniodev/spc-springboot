@@ -61,12 +61,13 @@ public class ObjectMapperManually {
     }
 
     public CatechistResponseDTO convertCatechistEntityToResponseDTO(Catechist entity) {
+        var user = entity.getUser();
         var stepDTO = entity.getStep() != null
             ? new StepOfCatechistResponseDTO(entity.getStep().getId(), entity.getStep().getStepName())
             : null;
         return new CatechistResponseDTO(
             entity.getId(),
-            entity.getUser().getUsername(),
+            user != null ? user.getUsername() : null,
             entity.getFirstName(),
             entity.getLastName(),
             entity.getNameCommunityOrParish(),

@@ -73,6 +73,7 @@ public class SecurityConfig {
         return http
             .httpBasic(AbstractHttpConfigurer::disable)
             .csrf(csrf -> csrf
+                .ignoringRequestMatchers("/ws/**")
                 .csrfTokenRepository(csrfTokenRepository)
                 .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
                 .sessionAuthenticationStrategy(new NullAuthenticatedSessionStrategy())
@@ -92,9 +93,9 @@ public class SecurityConfig {
                     "/auth/register",
                     "/swagger-ui/**",
                     "/v3/api-docs/**",
-                    "/api/health",
-                    "/ws/**"
+                    "/api/health"
                 ).permitAll()
+                .requestMatchers("/ws/**").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/catechists/v1").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/masses/v1").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/masses/v1/massesDates").permitAll()

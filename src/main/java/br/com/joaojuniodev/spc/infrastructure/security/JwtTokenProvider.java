@@ -2,11 +2,15 @@ package br.com.joaojuniodev.spc.infrastructure.security;
 
 import br.com.joaojuniodev.spc.data.dtos.security.Token;
 import br.com.joaojuniodev.spc.exceptions.InvalidJwtAuthenticationException;
+import br.com.joaojuniodev.spc.models.Role;
+import br.com.joaojuniodev.spc.models.User;
 import br.com.joaojuniodev.spc.models.enums.NameOfTheCommunityOrParishEnum;
+import br.com.joaojuniodev.spc.repositories.AuthSessionRepository;
 import br.com.joaojuniodev.spc.repositories.UserRepository;
 import com.auth0.jwt.JWT;
 import com.auth0.jwt.JWTVerifier;
 import com.auth0.jwt.algorithms.Algorithm;
+import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.auth0.jwt.interfaces.DecodedJWT;
 import jakarta.annotation.PostConstruct;
 import jakarta.servlet.http.Cookie;
@@ -22,6 +26,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import org.springframework.web.util.WebUtils;
 
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.Base64;
 import java.util.Date;
 import java.util.List;
@@ -32,17 +38,17 @@ public class JwtTokenProvider {
     @Value("${security.jwt.token.secret-key:57cr37}")
     private String secretKey = "57cr37";
 
-    @Value("${security.jwt.token.expire-length:900000}")
-    private long validationInMilliseconds = 900000;
-
-    @Value("${security.jwt.token.refresh-expire-length:604800000}")
-    private long refreshValidationInMilliseconds = 604800000;
+    @Value("${security.jwt.token.expire-length}")
+    private long validationInMilliseconds;
 
     @Autowired
     private UserDetailsService userDetailsService;
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private AuthSessionRepository sessionRepository;
 
     private Algorithm algorithm = null;
 
@@ -52,37 +58,66 @@ public class JwtTokenProvider {
         algorithm = Algorithm.HMAC256(secretKey.getBytes());
     }
 
-    public Token createAccessToken(String username, List<String> roles) {
+    public Token createAccessToken(
+        String username,
+        String sessionId,
+        String refreshJti,
+        List<String> roles,
+        Date sessionExpiresAt
+    ) {
+        Date now = new Date();
+        Date accessExpiry = new Date(Math.min(now.getTime() + validationInMilliseconds, sessionExpiresAt.getTime()));
 
         var fullName = userRepository.findFullNameByUser(username);
 
+        String accessToken = getAccessToken(username, now, accessExpiry, sessionId, roles);
+        String refreshToken = getRefreshToken(username, now, sessionExpiresAt, sessionId, refreshJti, roles);
+        Token tokens = new Token(
+            username,
+            fullName,
+            null,
+            roles,
+            true,
+            now,
+            accessExpiry,
+            accessToken,
+            refreshToken
+        );
+        tokens.setRefreshValidity(sessionExpiresAt);
+        return tokens;
+    }
+
+    public Token createCatechistAccessToken(
+        String username,
+        NameOfTheCommunityOrParishEnum communityOrParish,
+        String sessionId,
+        String refreshJti,
+        List<String> roles,
+        Date sessionExpiresAt
+    ) {
         Date now = new Date();
-        Date validity = new Date(now.getTime() + validationInMilliseconds);
-        String accessToken = getAccessToken(username, now, validity, roles);
-        String refreshToken = getRefreshToken(username, now, roles);
-        return new Token(username, fullName, null, roles, true, now, validity, accessToken, refreshToken);
+        Date accessExpiry = new Date(Math.min(now.getTime() + validationInMilliseconds, sessionExpiresAt.getTime()));
+
+        var fullName = userRepository.findFullNameByUser(username);
+
+        String accessToken = getAccessToken(username, now, accessExpiry, sessionId, roles);
+        String refreshToken = getRefreshToken(username, now, sessionExpiresAt, sessionId, refreshJti, roles);
+        Token tokens = new Token(
+            username,
+            fullName,
+            communityOrParish,
+            roles,
+            true,
+            now,
+            accessExpiry,
+            accessToken,
+            refreshToken
+        );
+        tokens.setRefreshValidity(sessionExpiresAt);
+        return tokens;
     }
 
-    public Token createCatechistAccessToken(String username, String fullName, NameOfTheCommunityOrParishEnum communityOrParish, List<String> roles) {
-        Date now = new Date();
-        Date validity = new Date(now.getTime() + validationInMilliseconds);
-        String accessToken = getAccessToken(username, now, validity, roles);
-        String refreshToken = getRefreshToken(username, now, roles);
-        return new Token(username, fullName, communityOrParish, roles, true, now, validity, accessToken, refreshToken);
-    }
-
-    public Token refreshToken(String token) {
-        JWTVerifier verifier = JWT.require(algorithm)
-            .withClaim("token_use", "refresh")
-            .build();
-        DecodedJWT decodedJWT = verifier.verify(token);
-
-        String username = decodedJWT.getSubject();
-        List<String> roles = decodedJWT.getClaim("roles").asList(String.class);
-        return createAccessToken(username, roles);
-    }
-
-    private String getAccessToken(String username, Date now, Date validity, List<String> roles) {
+    private String getAccessToken(String username, Date now, Date validity, String sessionId, List<String> roles) {
         String issuerUrl = ServletUriComponentsBuilder.fromCurrentContextPath().build().toString();
         return JWT.create()
             .withIssuer(issuerUrl)
@@ -91,23 +126,85 @@ public class JwtTokenProvider {
             .withSubject(username)
             .withClaim("roles", roles)
             .withClaim("token_use", "access")
+            .withClaim("sid", sessionId)
             .sign(algorithm);
     }
 
-    private String getRefreshToken(String username, Date now, List<String> roles) {
-        Date refreshTokenValidity = new Date(now.getTime() + refreshValidationInMilliseconds);
+    private String getRefreshToken(String username, Date issuedAt, Date sessionExpiresAt, String sessionId, String refreshJti, List<String> roles) {
         return JWT.create()
-            .withIssuedAt(now)
-            .withExpiresAt(refreshTokenValidity)
+            .withIssuedAt(issuedAt)
+            .withExpiresAt(sessionExpiresAt)
             .withSubject(username)
             .withClaim("roles", roles)
             .withClaim("token_use", "refresh")
+            .withClaim("sid", sessionId)
+            .withJWTId(refreshJti)
             .sign(algorithm);
     }
 
+    public DecodedJWT verifyRefreshToken(String token) {
+        try {
+            DecodedJWT jwt = JWT.require(algorithm)
+                .withClaim("token_use", "refresh")
+                .build()
+                .verify(token);
+
+            if (StringUtils.isBlank(jwt.getSubject())
+                || StringUtils.isBlank(jwt.getClaim("sid").asString())
+                || StringUtils.isBlank(jwt.getId())) {
+                throw new InvalidJwtAuthenticationException("Refresh token inválido");
+            }
+
+            return jwt;
+        }
+        catch (JWTVerificationException e) {
+            throw new InvalidJwtAuthenticationException("Refresh token inválido");
+        }
+    }
+
+    public Token issueTokens(
+        User user,
+        String sessionId,
+        String refreshJti,
+        LocalDateTime sessionExpiresAt
+    ) {
+        List<String> roles = user.getRoles()
+            .stream()
+            .map(Role::getAuthority)
+            .toList();
+
+        Date expiresAt = Date.from(sessionExpiresAt.toInstant(ZoneOffset.UTC));
+
+        return createAccessToken(
+            user.getUsername(),
+            sessionId,
+            refreshJti,
+            roles,
+            expiresAt
+        );
+    }
+
     public Authentication getAuthentication(String token) {
-        DecodedJWT decodedJWT = decodedToken(token);
-        UserDetails userDetails = userDetailsService.loadUserByUsername(decodedJWT.getSubject());
+        DecodedJWT jwt = decodedToken(token);
+
+        String sessionId = jwt.getClaim("sid").asString();
+        String username = jwt.getSubject();
+
+        if (StringUtils.isBlank(sessionId)
+            || StringUtils.isBlank(username)
+            || !sessionRepository
+            .existsByIdAndUser_UsernameAndRevokedAtIsNullAndExpiresAtAfter(
+                sessionId,
+                username,
+                LocalDateTime.now(ZoneOffset.UTC)
+            )) {
+            throw new InvalidJwtAuthenticationException("Sessão expirada ou revogada");
+        }
+
+        UserDetails userDetails = userDetailsService.loadUserByUsername(jwt.getSubject());
+
+        AccountAccessValidator.validate(userDetails);
+
         return new UsernamePasswordAuthenticationToken(userDetails, "", userDetails.getAuthorities());
     }
 

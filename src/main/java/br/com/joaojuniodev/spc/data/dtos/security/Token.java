@@ -15,6 +15,7 @@ public class Token {
     private Boolean authenticated;
     private Date created;
     private Date validity;
+    private Date refreshValidity;
     private String accessToken;
     private String refreshToken;
 
@@ -88,6 +89,14 @@ public class Token {
         this.validity = validity;
     }
 
+    public Date getRefreshValidity() {
+        return refreshValidity;
+    }
+
+    public void setRefreshValidity(Date refreshValidity) {
+        this.refreshValidity = refreshValidity;
+    }
+
     public String getAccessToken() {
         return accessToken;
     }
@@ -109,7 +118,7 @@ public class Token {
         if (o == null || getClass() != o.getClass()) return false;
 
         Token token = (Token) o;
-        return Objects.equals(getUsername(), token.getUsername()) && Objects.equals(getFullName(), token.getFullName()) && getCommunityOrParish() == token.getCommunityOrParish() && Objects.equals(getRoles(), token.getRoles()) && Objects.equals(getAuthenticated(), token.getAuthenticated()) && Objects.equals(getCreated(), token.getCreated()) && Objects.equals(getValidity(), token.getValidity()) && Objects.equals(getAccessToken(), token.getAccessToken()) && Objects.equals(getRefreshToken(), token.getRefreshToken());
+        return Objects.equals(getUsername(), token.getUsername()) && Objects.equals(getFullName(), token.getFullName()) && getCommunityOrParish() == token.getCommunityOrParish() && Objects.equals(getRoles(), token.getRoles()) && Objects.equals(getAuthenticated(), token.getAuthenticated()) && Objects.equals(getCreated(), token.getCreated()) && Objects.equals(getValidity(), token.getValidity()) && Objects.equals(getRefreshValidity(), token.getRefreshValidity()) && Objects.equals(getAccessToken(), token.getAccessToken()) && Objects.equals(getRefreshToken(), token.getRefreshToken());
     }
 
     @Override
@@ -121,6 +130,7 @@ public class Token {
         result = 31 * result + Objects.hashCode(getAuthenticated());
         result = 31 * result + Objects.hashCode(getCreated());
         result = 31 * result + Objects.hashCode(getValidity());
+        result = 31 * result + Objects.hashCode(getRefreshValidity());
         result = 31 * result + Objects.hashCode(getAccessToken());
         result = 31 * result + Objects.hashCode(getRefreshToken());
         return result;

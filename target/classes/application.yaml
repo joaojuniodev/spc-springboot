@@ -15,5 +15,5 @@ security:
   jwt:
     token:
       secret-key: 57cr37
-      expire-length: 900000 # 15 minutos, em milissegundos
-      refresh-expire-length: 604800000 # 7 dias, em milissegundos
+      expire-length: 1200000 # 20 minutos, em milissegundos
+      refresh-expire-length: 1296000000 # 15 dias, em milissegundos
