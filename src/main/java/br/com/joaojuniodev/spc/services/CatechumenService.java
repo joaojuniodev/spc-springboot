@@ -3,8 +3,10 @@ package br.com.joaojuniodev.spc.services;
 import br.com.joaojuniodev.spc.controllers.CatechumenController;
 import br.com.joaojuniodev.spc.data.dtos.request.catechumen.CatechumenRequestDTO;
 import br.com.joaojuniodev.spc.data.dtos.request.catechumen.ParamsAPI;
+import br.com.joaojuniodev.spc.data.dtos.response.catechist.CatechistResponseDTO;
 import br.com.joaojuniodev.spc.data.dtos.response.catechumen.CatechumenDashboardResponseDTO;
 import br.com.joaojuniodev.spc.data.dtos.response.catechumen.CatechumenResponseDTO;
+import br.com.joaojuniodev.spc.exceptions.UnauthorizedOperationException;
 import br.com.joaojuniodev.spc.mapper.ObjectMapperManually;
 import br.com.joaojuniodev.spc.models.Catechumen;
 import br.com.joaojuniodev.spc.models.LiturgicalCalendar;
@@ -25,6 +27,7 @@ import org.springframework.hateoas.PagedModel;
 import org.springframework.hateoas.server.mvc.WebMvcLinkBuilder;
 import org.springframework.stereotype.Service;
 
+import java.security.Principal;
 import java.util.List;
 
 @Service
@@ -49,6 +52,9 @@ public class CatechumenService {
 
     @Autowired
     private MassRepository massRepository;
+
+    @Autowired
+    private CatechistService catechistService;
 
     @Autowired
     private ObjectMapperManually mapper;
@@ -106,15 +112,18 @@ public class CatechumenService {
         return new CatechumenDashboardResponseDTO(totalCatechumens, mediumFrequency, inAttention, totalMasses, massesOccurred);
     }
 
-    public CatechumenResponseDTO getById(Long id) {
+    public CatechumenResponseDTO getById(Long id, Principal principal) {
 
         logger.info("Finding By Id Catechumen");
+
+        var entity = this.repository.findById(id)
+            .orElseThrow(() -> new RuntimeException("Not found this ID: " + id));
+
+        ensureCatechumenBelongsToCatechist(entity, principal);
 
         List<LiturgicalCalendar> totalDatesOfLiturgicalCalendar = liturgicalCalendarRepository.findAll();
         List<Mass> masses = massRepository.findAll();
 
-        var entity = this.repository.findById(id)
-            .orElseThrow(() -> new RuntimeException("Not found this ID: " + id));
         return processFrequency(this.mapper.convertCatechumenEntityToResponseDTO(entity), totalDatesOfLiturgicalCalendar, masses);
     }
 
@@ -237,5 +246,15 @@ public class CatechumenService {
             }
         }
         return inAttention;
+    }
+
+    private void ensureCatechumenBelongsToCatechist(Catechumen catechumen, Principal principal) {
+        CatechistResponseDTO catechist = null;
+        var resultFilter = catechistService.filter(null, principal.getName(), null, null);
+        if (!resultFilter.isEmpty()) catechist = resultFilter.get(0);
+
+        if (catechist != null && catechist.getStep().getId() != catechumen.getStep().getId()) {
+            throw new UnauthorizedOperationException("O catequizando não percente a este catequista");
+        }
     }
 }

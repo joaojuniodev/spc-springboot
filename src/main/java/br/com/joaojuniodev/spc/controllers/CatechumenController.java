@@ -18,6 +18,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.security.Principal;
 import java.util.List;
 
 @RestController
@@ -56,8 +57,11 @@ public class CatechumenController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<CatechumenResponseDTO> getById(@PathVariable Long id) {
-        return ResponseEntity.ok().body(service.getById(id));
+    public ResponseEntity<CatechumenResponseDTO> getById(
+        @PathVariable Long id,
+        Principal principal
+    ) {
+        return ResponseEntity.ok().body(service.getById(id, principal));
     }
 
     @PostMapping(

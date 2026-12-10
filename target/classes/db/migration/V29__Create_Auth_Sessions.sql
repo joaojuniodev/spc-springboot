@@ -1,4 +1,4 @@
-CREATE TABLE auth_sessions (
+CREATE TABLE IF NOT EXISTS auth_sessions (
     id CHAR(36) NOT NULL,
     user_id BIGINT NOT NULL,
     created_at DATETIME(6) NOT NULL,

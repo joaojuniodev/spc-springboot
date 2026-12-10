@@ -25,7 +25,6 @@ public class CustomizedExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(CustomizedExceptionHandler.class);
 
-    /*
     @ExceptionHandler(Exception.class)
     public final ResponseEntity<ExceptionResponse> handleAllExceptions(
         Exception ex,
@@ -40,8 +39,8 @@ public class CustomizedExceptionHandler {
         );
         return new ResponseEntity<>(response, HttpStatus.INTERNAL_SERVER_ERROR);
     }
-    */
 
+    /*
     @ExceptionHandler(Exception.class)
     public final ResponseEntity<ExceptionResponse> handleAllExceptions(Exception ex, WebRequest request) {
         ExceptionResponse response = new ExceptionResponse(
@@ -50,7 +49,7 @@ public class CustomizedExceptionHandler {
             new Date()
         );
         return new ResponseEntity<>(response, HttpStatus.INTERNAL_SERVER_ERROR);
-    }
+    } */
 
     @ExceptionHandler({
         BadCredentialsException.class,
@@ -156,6 +155,19 @@ public class CustomizedExceptionHandler {
         );
         return ResponseEntity
             .status(HttpStatus.BAD_REQUEST)
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(response);
+    }
+
+    @ExceptionHandler(UnauthorizedOperationException.class)
+    public final ResponseEntity<ExceptionResponse> handleUnauthorizedOperationException(Exception ex, WebRequest request) {
+        ExceptionResponse response = new ExceptionResponse(
+            ex.getMessage(),
+            request.getDescription(true),
+            new Date()
+        );
+        return ResponseEntity
+            .status(HttpStatus.UNAUTHORIZED)
             .contentType(MediaType.APPLICATION_JSON)
             .body(response);
     }

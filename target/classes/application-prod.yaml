@@ -1,5 +1,7 @@
 server:
   port: ${PORT:8080}
+cors:
+  originPatterns: ${APP_ORIGIN}
 spring:
   datasource:
     url: ${SPRING_DATASOURCE_URL}
@@ -18,3 +20,8 @@ spring:
     locations: classpath:db/migration
     out-of-order: false
     baseline-on-migrate: false
+security:
+  cookie:
+    secure: true
+    same-site: ${COOKIE_SAME_SITE:None}
+    csrf-domain: ${CSRF_COOKIE_DOMAIN:}
