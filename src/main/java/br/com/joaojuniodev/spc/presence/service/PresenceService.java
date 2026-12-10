@@ -24,6 +24,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -47,6 +48,7 @@ public class PresenceService {
     @Autowired
     private PresenceMapper mapper;
 
+    @Transactional(readOnly = true)
     public List<PresenceResponseDTO> filter(Long catechumenId, Long massId, String titleMass, String fullNameCatechumen) {
 
         logger.info("Filtering All Presences");

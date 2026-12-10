@@ -25,10 +25,10 @@ public class Step implements Serializable {
     @Column
     private NameOfTheCommunityOrParishEnum nameCommunityOrParish;
 
-    @OneToMany(mappedBy = "step", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
+    @OneToMany(mappedBy = "step", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private Set<Catechist> catechists;
 
-    @OneToMany(mappedBy = "step", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
+    @OneToMany(mappedBy = "step", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private Set<Catechumen> catechumens;
 
     public Step() {}

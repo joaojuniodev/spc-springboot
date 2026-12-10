@@ -18,10 +18,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
+import java.util.Set;
 
 @Service
 public class MassService {
@@ -104,19 +104,14 @@ public class MassService {
     }
 
     private int returnedMassLength(List<Mass> masses, List<LiturgicalCalendar> totalDatesOfLiturgicalCalendar) {
-        var counterMass = new ArrayList<Long>();
-
-        masses.stream().forEach(mass -> {
-            totalDatesOfLiturgicalCalendar.stream().forEach(liturgicalCalendar -> {
-                if (Objects.equals(liturgicalCalendar.getId(), mass.getMassOfLiturgicalCalendar().getId())) {
-                    if (!counterMass.contains(liturgicalCalendar.getId())) {
-                        counterMass.add(liturgicalCalendar.getId());
-                    }
-                }
-            });
-        });
-
-        return counterMass.toArray().length;
+        Set<Long> validCalendarIds = new HashSet<>();
+        totalDatesOfLiturgicalCalendar.forEach(calendar -> validCalendarIds.add(calendar.getId()));
+        Set<Long> countedCalendarIds = new HashSet<>();
+        for (Mass mass : masses) {
+            Long calendarId = mass.getMassOfLiturgicalCalendar().getId();
+            if (validCalendarIds.contains(calendarId)) countedCalendarIds.add(calendarId);
+        }
+        return countedCalendarIds.size();
     }
 
     private boolean hasOccurredUntil(Mass mass, LocalDateTime occurredUntil) {

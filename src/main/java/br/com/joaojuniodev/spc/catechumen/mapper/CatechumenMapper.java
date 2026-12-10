@@ -1,7 +1,6 @@
 package br.com.joaojuniodev.spc.catechumen.mapper;
 
 import br.com.joaojuniodev.spc.catechist.mapper.CatechistMapper;
-import br.com.joaojuniodev.spc.catechist.repository.CatechistRepository;
 import br.com.joaojuniodev.spc.catechumen.dto.request.CatechumenRequestDTO;
 import br.com.joaojuniodev.spc.catechumen.dto.response.CatechumenResponseByPresenceDTO;
 import br.com.joaojuniodev.spc.catechumen.dto.response.CatechumenResponseByStepDTO;
@@ -22,9 +21,6 @@ public class CatechumenMapper implements ObjectMapper<Catechumen, CatechumenResp
 
     @Autowired
     private StepRepository stepRepository;
-
-    @Autowired
-    private CatechistRepository catechistRepository;
 
     @Autowired
     private CatechistMapper catechistMapper;
@@ -61,7 +57,7 @@ public class CatechumenMapper implements ObjectMapper<Catechumen, CatechumenResp
 
     @Transactional
     public CatechumenResponseByPresenceDTO toPresenceResponse(Catechumen entity) {
-        var catechists = catechistRepository.findByStepId(entity.getStep().getId());
+        var catechists = entity.getStep().getCatechists();
         return new CatechumenResponseByPresenceDTO(
             entity.getId(),
             entity.getFirstName()+" "+entity.getLastName(),

@@ -18,9 +18,7 @@ import br.com.joaojuniodev.spc.catechumen.mapper.CatechumenMapper;
 import br.com.joaojuniodev.spc.catechumen.model.Catechumen;
 import br.com.joaojuniodev.spc.liturgicalcalendar.model.LiturgicalCalendar;
 import br.com.joaojuniodev.spc.mass.model.Mass;
-import br.com.joaojuniodev.spc.presence.model.Presence;
 import br.com.joaojuniodev.spc.catechumen.repository.spec.CatechumenSpecification;
-import br.com.joaojuniodev.spc.presence.repository.spec.PresenceSpecification;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,9 +30,12 @@ import org.springframework.hateoas.Link;
 import org.springframework.hateoas.PagedModel;
 import org.springframework.hateoas.server.mvc.WebMvcLinkBuilder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.security.Principal;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 public class CatechumenService {
@@ -68,6 +69,7 @@ public class CatechumenService {
     @Autowired
     private PagedResourcesAssembler<CatechumenResponseDTO> assembler;
 
+    @Transactional(readOnly = true)
     public List<CatechumenResponseDTO> getAll() {
 
         logger.info("Getting All Catechumens");
@@ -78,6 +80,7 @@ public class CatechumenService {
             .toList();
     }
 
+    @Transactional(readOnly = true)
     public PagedModel<EntityModel<CatechumenResponseDTO>> filter(ParamsAPI paramsAPI, Pageable pageable) {
 
         logger.info("Filtering Catechumens by Pageable");
@@ -89,21 +92,31 @@ public class CatechumenService {
         spec.addToSpecifications(paramsAPI.getFullName(), paramsAPI.getStepId(), paramsAPI.getCatechistId(), paramsAPI.getCommunityOrParish());
 
         var catechumens = this.repository.findAll(spec.apply(), pageable);
-        return buildPagedModel(paramsAPI, pageable, catechumens, totalDatesOfLiturgicalCalendar, masses);
+        var presenceCounts = catechumens.isEmpty()
+            ? Map.<Long, Long>of()
+            : toPresenceCountMap(presenceRepository.countByCatechumenIds(
+                catechumens.getContent().stream().map(Catechumen::getId).toList()
+            ));
+        int totalMasses = massService.getTotalMasses(totalDatesOfLiturgicalCalendar, masses);
+        int occurredMasses = massService.getMassesToThisToday(totalDatesOfLiturgicalCalendar, masses);
+        return buildPagedModel(paramsAPI, pageable, catechumens, presenceCounts, totalMasses, occurredMasses);
     }
 
+    @Transactional(readOnly = true)
     public CatechumenDashboardResponseDTO retrieveDashboard() {
         logger.info("Retrieve Dashboard by Catechumens");
 
         List<LiturgicalCalendar> totalDatesOfLiturgicalCalendar = liturgicalCalendarRepository.findAll();
         List<Mass> masses = massRepository.findAll();
+        var presenceCounts = toPresenceCountMap(presenceRepository.countByCatechumen());
+        int totalMasses = massService.getTotalMasses(totalDatesOfLiturgicalCalendar, masses);
+        int occurredMasses = massService.getMassesToThisToday(totalDatesOfLiturgicalCalendar, masses);
 
-        var numberOfMasses = massService.getNumberOfMasses();
         var catechumens = this.repository.findAll()
             .stream()
             .map(catechumen -> {
                 var dto = this.mapper.toResponse(catechumen);
-                processFrequency(dto, totalDatesOfLiturgicalCalendar, masses);
+                processFrequency(dto, presenceCounts.getOrDefault(dto.getId(), 0L), totalMasses, occurredMasses);
                 return dto;
             })
             .toList();
@@ -111,13 +124,13 @@ public class CatechumenService {
         final Integer totalCatechumens = catechumens.size();
         final Double mediumFrequency = calculateMediumFrequency(catechumens);
         final Integer inAttention = catechumensInAttention(catechumens);
-        final Integer totalMasses = numberOfMasses.getTotalMasses();
-        final Integer massesOccurred = numberOfMasses.getTotalMassesToThisToday();
+        final Integer massesOccurred = occurredMasses;
 
         
         return new CatechumenDashboardResponseDTO(totalCatechumens, mediumFrequency, inAttention, totalMasses, massesOccurred);
     }
 
+    @Transactional(readOnly = true)
     public CatechumenResponseDTO getById(Long id, Principal principal) {
 
         logger.info("Finding By Id Catechumen");
@@ -130,7 +143,9 @@ public class CatechumenService {
         List<LiturgicalCalendar> totalDatesOfLiturgicalCalendar = liturgicalCalendarRepository.findAll();
         List<Mass> masses = massRepository.findAll();
 
-        return processFrequency(this.mapper.toResponse(entity), totalDatesOfLiturgicalCalendar, masses);
+        int totalMasses = massService.getTotalMasses(totalDatesOfLiturgicalCalendar, masses);
+        int occurredMasses = massService.getMassesToThisToday(totalDatesOfLiturgicalCalendar, masses);
+        return processFrequency(this.mapper.toResponse(entity), presenceRepository.countByCatechumenId(id), totalMasses, occurredMasses);
     }
 
     public CatechumenResponseDTO update(CatechumenRequestDTO catechumen) {
@@ -175,12 +190,13 @@ public class CatechumenService {
         ParamsAPI params,
         Pageable pageable,
         Page<Catechumen> catechumens,
-        List<LiturgicalCalendar> totalDatesOfLiturgicalCalendar,
-        List<Mass> masses
+        Map<Long, Long> presenceCounts,
+        int totalMasses,
+        int occurredMasses
     ) {
         Page<CatechumenResponseDTO> dtos = catechumens.map(catechumen -> {
             var dto = this.mapper.toResponse(catechumen);
-            processFrequency(dto, totalDatesOfLiturgicalCalendar, masses);
+            processFrequency(dto, presenceCounts.getOrDefault(dto.getId(), 0L), totalMasses, occurredMasses);
             return dto;
         });
 
@@ -200,43 +216,37 @@ public class CatechumenService {
         return assembler.toModel(dtos, filterAllLink);
     }
 
-    private CatechumenResponseDTO processFrequency(CatechumenResponseDTO catechumen, List<LiturgicalCalendar> totalDatesOfLiturgicalCalendar, List<Mass> masses) {
-
-        logger.info("Process Frequency");
-
-        int totalMasses = massService.getTotalMasses(totalDatesOfLiturgicalCalendar, masses);
-        int totalMassesToThisToday = massService.getMassesToThisToday(totalDatesOfLiturgicalCalendar, masses);
-        List<Presence> presencesOfCatechumen = getPresencesOfCatechumen(catechumen);
-
-        var presencesAtMasses = presencesOfCatechumen.toArray().length;
-
-        if (totalMasses < 1 || presencesAtMasses < 1) {
+    private CatechumenResponseDTO processFrequency(CatechumenResponseDTO catechumen, long presencesAtMasses, int totalMasses, int totalMassesToThisToday) {
+        if (totalMasses < 1 || totalMassesToThisToday < 1 || presencesAtMasses < 1) {
             catechumen.setCurrentFrequency(0);
             catechumen.setTotalFrequency(0);
+            catechumen.setPresences((int) presencesAtMasses);
+            catechumen.setAbsences(Math.max(0, totalMassesToThisToday - (int) presencesAtMasses));
+            return catechumen;
         }
 
-        logger.info("Processing Frequency of Catechumen");
-
-        final int CURRENT_FREQUENCY = (presencesAtMasses * 100) / totalMassesToThisToday;
-        final int TOTAL_FREQUENCY = (presencesAtMasses * 100) / totalMasses;
-        final int ABSENCES = totalMassesToThisToday - presencesAtMasses;
+        final int CURRENT_FREQUENCY = (int) (presencesAtMasses * 100 / totalMassesToThisToday);
+        final int TOTAL_FREQUENCY = (int) (presencesAtMasses * 100 / totalMasses);
+        final int ABSENCES = totalMassesToThisToday - (int) presencesAtMasses;
 
         catechumen.setCurrentFrequency(CURRENT_FREQUENCY);
         catechumen.setTotalFrequency(TOTAL_FREQUENCY);
-        catechumen.setPresences(presencesAtMasses);
+        catechumen.setPresences((int) presencesAtMasses);
         catechumen.setAbsences(ABSENCES);
 
         return catechumen;
     }
 
-    private List<Presence> getPresencesOfCatechumen(CatechumenResponseDTO catechumen) {
-        PresenceSpecification specPresence = new PresenceSpecification();
-        specPresence.addToSpecifications(catechumen.getId(), null, null, null);
-
-        return presenceRepository.findAll(specPresence.apply());
+    private Map<Long, Long> toPresenceCountMap(List<PresenceRepository.CatechumenPresenceCount> counts) {
+        return counts.stream()
+            .collect(Collectors.toMap(
+                PresenceRepository.CatechumenPresenceCount::getCatechumenId,
+                PresenceRepository.CatechumenPresenceCount::getPresenceCount
+            ));
     }
 
     private Double calculateMediumFrequency(List<CatechumenResponseDTO> catechumens) {
+        if (catechumens.isEmpty()) return 0.0;
         double frequency = 0;
         for (CatechumenResponseDTO catechumen : catechumens) {
             frequency += catechumen.getCurrentFrequency();

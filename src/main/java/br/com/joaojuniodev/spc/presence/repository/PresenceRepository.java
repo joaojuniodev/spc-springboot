@@ -14,6 +14,19 @@ import java.util.List;
 @Repository
 public interface PresenceRepository extends JpaRepository<Presence, Long>, JpaSpecificationExecutor<Presence> {
 
+    interface CatechumenPresenceCount {
+        Long getCatechumenId();
+        Long getPresenceCount();
+    }
+
+    @Query("SELECT p.catechumen.id AS catechumenId, COUNT(p.id) AS presenceCount FROM Presence p GROUP BY p.catechumen.id")
+    List<CatechumenPresenceCount> countByCatechumen();
+
+    @Query("SELECT p.catechumen.id AS catechumenId, COUNT(p.id) AS presenceCount FROM Presence p WHERE p.catechumen.id IN :ids GROUP BY p.catechumen.id")
+    List<CatechumenPresenceCount> countByCatechumenIds(@Param("ids") List<Long> ids);
+
+    long countByCatechumenId(Long catechumenId);
+
     List<Presence> findAll(Specification<Presence> spec);
 
     boolean existsByMassIdAndCatechumenId(Long massId, Long catechumenId);
