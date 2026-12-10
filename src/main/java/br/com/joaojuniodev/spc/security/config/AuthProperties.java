@@ -15,7 +15,7 @@ import java.time.Duration;
 public class AuthProperties {
 
     @NotBlank
-    @Size(min = 45)
+    @Size(min = 30)
     private String secretKey;
 
     @NotNull
