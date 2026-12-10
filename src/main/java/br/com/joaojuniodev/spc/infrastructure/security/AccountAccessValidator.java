@@ -1,6 +1,6 @@
 package br.com.joaojuniodev.spc.infrastructure.security;
 
-import br.com.joaojuniodev.spc.exceptions.InvalidJwtAuthenticationException;
+import br.com.joaojuniodev.spc.common.exception.InvalidJwtAuthenticationException;
 import org.springframework.security.core.userdetails.UserDetails;
 
 public class AccountAccessValidator {

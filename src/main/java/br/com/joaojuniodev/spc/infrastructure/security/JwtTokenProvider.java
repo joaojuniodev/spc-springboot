@@ -1,12 +1,12 @@
 package br.com.joaojuniodev.spc.infrastructure.security;
 
-import br.com.joaojuniodev.spc.data.dtos.security.Token;
-import br.com.joaojuniodev.spc.exceptions.InvalidJwtAuthenticationException;
-import br.com.joaojuniodev.spc.models.Role;
-import br.com.joaojuniodev.spc.models.User;
-import br.com.joaojuniodev.spc.models.enums.NameOfTheCommunityOrParishEnum;
-import br.com.joaojuniodev.spc.repositories.AuthSessionRepository;
-import br.com.joaojuniodev.spc.repositories.UserRepository;
+import br.com.joaojuniodev.spc.auth.dto.Token;
+import br.com.joaojuniodev.spc.common.exception.InvalidJwtAuthenticationException;
+import br.com.joaojuniodev.spc.auth.model.Role;
+import br.com.joaojuniodev.spc.user.model.User;
+import br.com.joaojuniodev.spc.common.enums.NameOfTheCommunityOrParishEnum;
+import br.com.joaojuniodev.spc.auth.repository.AuthSessionRepository;
+import br.com.joaojuniodev.spc.user.repository.UserRepository;
 import com.auth0.jwt.JWT;
 import com.auth0.jwt.JWTVerifier;
 import com.auth0.jwt.algorithms.Algorithm;
