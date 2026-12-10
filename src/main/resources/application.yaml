@@ -13,7 +13,7 @@ spring:
     baseline-on-migrate: false
 security:
   auth:
-    secret-key: ${JWT_SECRET_KEY:dev-only-secret-key-change-me-spc2026-2027-2028}
+    secret-key: ${JWT_SECRET_KEY:dev-only-secret-key-change-me-spc2026-2027}
     access-token-duration: ${ACCESS_TOKEN_DURATION:20m}
     refresh-token-duration: ${REFRESH_TOKEN_DURATION:15d}
     cookies:
