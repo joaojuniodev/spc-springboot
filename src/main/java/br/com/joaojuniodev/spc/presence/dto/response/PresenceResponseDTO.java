@@ -2,7 +2,7 @@ package br.com.joaojuniodev.spc.presence.dto.response;
 
 import br.com.joaojuniodev.spc.catechumen.dto.response.CatechumenResponseByPresenceDTO;
 import br.com.joaojuniodev.spc.mass.dto.response.MassResponseDTO;
-import br.com.joaojuniodev.spc.user.dto.response.UserSummaryDTO;
+import br.com.joaojuniodev.spc.security.dto.response.UserSummaryDTO;
 import br.com.joaojuniodev.spc.common.enums.PresenceStatusEnum;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;

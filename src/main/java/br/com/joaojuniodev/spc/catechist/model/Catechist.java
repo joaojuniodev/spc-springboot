@@ -1,6 +1,6 @@
 package br.com.joaojuniodev.spc.catechist.model;
 
-import br.com.joaojuniodev.spc.user.model.User;
+import br.com.joaojuniodev.spc.security.model.User;
 import br.com.joaojuniodev.spc.step.model.Step;
 import br.com.joaojuniodev.spc.common.enums.NameOfTheCommunityOrParishEnum;
 import jakarta.persistence.*;

@@ -4,7 +4,7 @@ import br.com.joaojuniodev.spc.common.exception.UnauthorizedOperationException;
 import br.com.joaojuniodev.spc.common.exception.RequiredFieldsException;
 import br.com.joaojuniodev.spc.common.exception.ObjectIsNullException;
 import br.com.joaojuniodev.spc.common.exception.NotFoundException;
-import br.com.joaojuniodev.spc.common.exception.InvalidJwtAuthenticationException;
+import br.com.joaojuniodev.spc.security.exception.InvalidJwtAuthenticationException;
 import br.com.joaojuniodev.spc.common.exception.ConflictInTheDatabaseException;
 import br.com.joaojuniodev.spc.common.exception.dto.ExceptionResponse;
 import org.slf4j.Logger;

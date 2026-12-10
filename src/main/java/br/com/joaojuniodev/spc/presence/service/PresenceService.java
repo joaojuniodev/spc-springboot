@@ -13,7 +13,7 @@ import br.com.joaojuniodev.spc.presence.mapper.PresenceMapper;
 import br.com.joaojuniodev.spc.catechumen.model.Catechumen;
 import br.com.joaojuniodev.spc.mass.model.Mass;
 import br.com.joaojuniodev.spc.presence.model.Presence;
-import br.com.joaojuniodev.spc.user.model.User;
+import br.com.joaojuniodev.spc.security.model.User;
 import br.com.joaojuniodev.spc.common.enums.PresenceStatusEnum;
 import br.com.joaojuniodev.spc.catechumen.repository.CatechumenRepository;
 import br.com.joaojuniodev.spc.mass.repository.MassRepository;

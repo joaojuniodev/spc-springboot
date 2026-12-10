@@ -12,8 +12,16 @@ spring:
     locations: classpath:db/migration
     baseline-on-migrate: false
 security:
-  jwt:
-    token:
-      secret-key: 57cr37
-      expire-length: 1200000 # 20 minutos, em milissegundos
-      refresh-expire-length: 1296000000 # 15 dias, em milissegundos
+  auth:
+    secret-key: ${JWT_SECRET_KEY:dev-only-secret-key-change-me-spc2026-2027-2028}
+    access-token-duration: ${ACCESS_TOKEN_DURATION:20m}
+    refresh-token-duration: ${REFRESH_TOKEN_DURATION:15d}
+    cookies:
+      access-token-name: spc_access
+      refresh-token-name: spc_refresh
+      csrf-token-name: XSRF-TOKEN
+      csrf-header-name: X-XSRF-TOKEN
+      same-site: ${COOKIE_SAME_SITE:Lax}
+      access-token-path: /
+      refresh-token-path: /auth
+      csrf-token-path: /

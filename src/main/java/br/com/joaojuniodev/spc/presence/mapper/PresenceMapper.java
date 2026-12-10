@@ -10,9 +10,9 @@ import br.com.joaojuniodev.spc.mass.repository.MassRepository;
 import br.com.joaojuniodev.spc.presence.dto.request.PresenceRequestDTO;
 import br.com.joaojuniodev.spc.presence.dto.response.PresenceResponseDTO;
 import br.com.joaojuniodev.spc.presence.model.Presence;
-import br.com.joaojuniodev.spc.user.mapper.UserMapper;
-import br.com.joaojuniodev.spc.user.model.User;
-import br.com.joaojuniodev.spc.user.repository.UserRepository;
+import br.com.joaojuniodev.spc.security.mapper.UserMapper;
+import br.com.joaojuniodev.spc.security.model.User;
+import br.com.joaojuniodev.spc.security.repository.UserRepository;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;

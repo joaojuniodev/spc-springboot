@@ -5,7 +5,7 @@ import br.com.joaojuniodev.spc.notification.model.Notification;
 import br.com.joaojuniodev.spc.notification.mapper.NotificationMapper;
 import br.com.joaojuniodev.spc.common.enums.NotificationReferenceType;
 import br.com.joaojuniodev.spc.notification.repository.NotificationRepository;
-import br.com.joaojuniodev.spc.user.repository.UserRepository;
+import br.com.joaojuniodev.spc.security.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
